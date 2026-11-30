@@ -16,8 +16,10 @@ aide_temp_dir: /tmp
 aide_local_files: "~/Downloads/shared-files/{{ role_path | basename }}/{{ aide_pkg_name }}"
 
 ### Config
-aide_db_path: "/var/lib/aide"
-aide_log_path: "/var/log/aide"
-aide_config_path: "/etc/aide"
-aide_gzip_dbout: "yes"
-aide_log_level: "warning"
+aide_checksums: "sha512"
+aide_dir_exclusions: ["/var/lib/docker", "/var/lib/lxcfs", "/var/lib/private/systemd", "/var/log/audit", "/var/log/journal"]
+# aide_db_path: "/var/lib/aide"
+# aide_log_path: "/var/log/aide"
+# aide_config_path: "/etc/aide"
+# aide_gzip_dbout: "yes"
+# aide_log_level: "warning"

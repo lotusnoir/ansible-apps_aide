@@ -1,0 +1,11 @@
+{{ ansible_managed | comment }}
+
+[Unit]
+Description=Aide Run
+
+[Timer]
+OnCalendar=*-*-* 00:00:00
+Unit=aide.service
+
+[Install]
+WantedBy=multi-user.target

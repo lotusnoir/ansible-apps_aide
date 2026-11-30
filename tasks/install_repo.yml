@@ -1,12 +1,25 @@
 ---
-- name: "Repo install tasks"
-  when: (not __installed_bin.stat.exists) or aide_install_force
-  block:
-    - name: "Install aide package"
-      ansible.builtin.package:
-        name: "aide"
-        state: "present"
-      register: __pkg_result
-      retries: 12
-      delay: 10
-      until: __pkg_result is success
+- name: Debian family AIDE installation
+  ansible.builtin.apt:
+    name: aide-common
+    state: present
+    install_recommends: false
+  register: __pkg_result
+  retries: 12
+  delay: 10
+  until: __pkg_result is success
+  when:
+    - ansible_facts.os_family == "Debian"
+
+- name: RedHat family AIDE package installation
+  ansible.builtin.dnf:
+    name: aide
+    state: present
+    disable_plugin:
+      - needrestart
+  register: __pkg_result
+  retries: 12
+  delay: 10
+  until: __pkg_result is success
+  when:
+    - ansible_facts.os_family == "RedHat"

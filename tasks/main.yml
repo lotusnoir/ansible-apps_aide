@@ -2,6 +2,7 @@
 ### Checks
 - name: Import check tasks
   ansible.builtin.import_tasks: check.yml
+  tags: always
 
 ### Import vars
 - name: Gather OS specific variables
@@ -9,17 +10,49 @@
   vars:
     params_:
       files:
-        - "{{ ansible_distribution | lower }}-{{ ansible_distribution_version | lower }}.yml"
-        - "{{ ansible_distribution | lower }}-{{ ansible_distribution_major_version | lower }}.yml"
-        - "{{ ansible_os_family | lower }}-{{ ansible_distribution_major_version | lower }}.yml"
-        - "{{ ansible_distribution | lower }}.yml"
-        - "{{ ansible_os_family | lower }}.yml"
+        - "{{ ansible_facts.distribution | lower }}-{{ ansible_facts.distribution_version | lower }}.yml"
+        - "{{ ansible_facts.distribution | lower }}-{{ ansible_facts.distribution_major_version | lower }}.yml"
+        - "{{ ansible_facts.os_family | lower }}-{{ ansible_facts.distribution_major_version | lower }}.yml"
+        - "{{ ansible_facts.distribution | lower }}.yml"
+        - "{{ ansible_facts.os_family | lower }}.yml"
       paths:
         - vars
-    params: "{{ lookup('first_found', params_, errors='ignore') }}"
+    params: "{{ lookup('first_found', params_, errors='ignore') | default([], true) }}"
   when:
-    - (params | length > 0)
+    - params | length > 0
+  tags: always
 
 ### Install
 - name: Import install tasks
-  ansible.builtin.import_tasks: install.yml
+  ansible.builtin.include_tasks: install.yml
+  tags: always
+
+### Success run flag
+- name: Manage success run flag
+  when:
+    - ansible_facts.os_family in ["Debian", "RedHat"]
+    - success_run_flag is defined
+    - success_run_flag | bool
+  tags: always
+  block:
+    - name: "Ensure /var/cache/ansible exists"
+      become: true
+      ansible.builtin.file:
+        path: /var/cache/ansible
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      changed_when: false
+      failed_when: false
+
+    - name: "Creation Successful run flag"
+      become: true
+      ansible.builtin.copy:
+        dest: "/var/cache/ansible/{{ role_path | basename }}"
+        content: "{{ ansible_date_time.iso8601 }}"
+        owner: root
+        group: root
+        mode: '0644'
+      changed_when: false
+      failed_when: false

@@ -1,8 +1,13 @@
 ---
 dependency:
   name: galaxy
+  options:
+    role-file: requirements.yml
+    requirements-file: ""   # suppress collection install entirely if unsupported by your molecule_plugins version
+
 driver:
   name: docker
+
 scenario:
   name: all
   test_sequence:
@@ -11,22 +16,13 @@ scenario:
     - prepare
     - converge
     - idempotence
-    # - verify
+    - verify
     - destroy
 
 platforms:
-  - name: apps-aide-ubuntu20
-    image: lotusnoir/ansible_molecule_test_images:ubuntu20
-    pre_build_image: true
-    cgroupns_mode: host
-    privileged: true
-    capabilities: ["NET_ADMIN"]
-    volumes:
-      - /sys/fs/cgroup:/sys/fs/cgroup:rw
-    groups:
-      - python3
   - name: apps-aide-ubuntu22
     image: lotusnoir/ansible_molecule_test_images:ubuntu22
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -36,6 +32,17 @@ platforms:
       - python3
   - name: apps-aide-ubuntu24
     image: lotusnoir/ansible_molecule_test_images:ubuntu24
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: apps-aide-ubuntu26
+    image: lotusnoir/ansible_molecule_test_images:ubuntu26
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -45,6 +52,7 @@ platforms:
       - python3
   - name: apps-aide-debian12
     image: lotusnoir/ansible_molecule_test_images:debian12
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -54,6 +62,7 @@ platforms:
       - python3
   - name: apps-aide-debian11
     image: lotusnoir/ansible_molecule_test_images:debian11
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -61,8 +70,99 @@ platforms:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
     groups:
       - python3
-  - name: apps-aide-debian10
-    image: lotusnoir/ansible_molecule_test_images:debian10
+  - name: apps-aide-debian13
+    image: lotusnoir/ansible_molecule_test_images:debian13
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: apps-aide-rocky10
+    image: lotusnoir/ansible_molecule_test_images:rocky10
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: apps-aide-rocky8
+    image: lotusnoir/ansible_molecule_test_images:rocky8
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: apps-aide-rocky9
+    image: lotusnoir/ansible_molecule_test_images:rocky9
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: apps-aide-oraclelinux10
+    image: lotusnoir/ansible_molecule_test_images:oraclelinux10
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: apps-aide-oraclelinux8
+    image: lotusnoir/ansible_molecule_test_images:oraclelinux8
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: apps-aide-oraclelinux9
+    image: lotusnoir/ansible_molecule_test_images:oraclelinux9
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: apps-aide-redhat10
+    image: lotusnoir/ansible_molecule_test_images:redhat10
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: apps-aide-redhat8
+    image: lotusnoir/ansible_molecule_test_images:redhat8
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: apps-aide-redhat9
+    image: lotusnoir/ansible_molecule_test_images:redhat9
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -98,6 +198,8 @@ provisioner:
       bullseye:
         ansible_python_interpreter: "/usr/bin/python3.9"
       bookworm:
+        ansible_python_interpreter: "/usr/bin/python3.9"
+      trixie:
         ansible_python_interpreter: "/usr/bin/python3.9"
 
 verifier:

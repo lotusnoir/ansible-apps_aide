@@ -2,25 +2,43 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_aide
-  description: "Install and configure aide (forked from https://github.com/ahuffman/ansible-aide)"
+  description: "AIDE (Advanced Intrusion Detection Environment) builds a cryptographic snapshot (checksums, permissions, ownership) of the filesystem and compares it against the live system to detect unauthorized changes. This role installs AIDE (from the OS package manager or from source), manages its main configuration (`aide.conf`), and initializes the reference database."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 
   platforms:
     - name: "Ubuntu"
       versions:
-        - "focal"
         - "jammy"
         - "noble"
+        - "resolute"
     - name: "Debian"
       versions:
-        - "buster"
-        - "bullseye"
         - "bookworm"
+        - "bullseye"
+        - "trixie"
+    - name: "Rocky"
+      versions:
+        - "10"
+        - "8"
+        - "9"
+    - name: "OracleLinux"
+      versions:
+        - "10"
+        - "8"
+        - "9"
+    - name: "RedHat"
+      versions:
+        - "10"
+        - "8"
+        - "9"
 
   galaxy_tags:
     - system
     - security
     - aide
+    - ids
+    - integrity
+    - hardening
 
 dependencies: []
