@@ -14,3 +14,70 @@
           ansible.builtin.assert:
             that:
               - "'aide' in ansible_facts.packages"
+
+    - name: "Verify AIDE configuration"
+      vars:
+        aide_conf: "{{ '/etc/aide/aide.conf' if ansible_facts.os_family == 'Debian' else '/etc/aide.conf' }}"
+        aide_db: "{{ '/var/lib/aide/aide.db' if ansible_facts.os_family == 'Debian' else '/var/lib/aide/aide.db.gz' }}"
+      block:
+        - name: Check AIDE configuration is valid
+          ansible.builtin.command: "aide --config-check --config={{ aide_conf }}"
+          changed_when: false
+
+        - name: Stat reference database
+          ansible.builtin.stat:
+            path: "{{ aide_db }}"
+          register: __aide_db
+
+        - name: Check reference database is initialized
+          ansible.builtin.assert:
+            that:
+              - __aide_db.stat.exists
+              - __aide_db.stat.size > 0
+
+        - name: Check timer is enabled and started
+          ansible.builtin.systemd_service:
+            name: aide.timer
+            enabled: true
+            state: started
+          check_mode: true
+          register: __aide_timer
+          failed_when: __aide_timer is changed
+
+        - name: Check packaged daily check is disabled on Debian
+          ansible.builtin.systemd_service:
+            name: dailyaidecheck.timer
+            enabled: false
+            state: stopped
+          check_mode: true
+          register: __aide_packaged_timer
+          failed_when:
+            - __aide_packaged_timer is changed or __aide_packaged_timer is failed
+            - "'Could not find the requested service' not in __aide_packaged_timer.msg | default('')"
+          when: ansible_facts.os_family == 'Debian'
+
+        - name: Read AIDE main configuration
+          ansible.builtin.slurp:
+            src: "{{ aide_conf }}"
+          register: __aide_conf
+
+        - name: Check stock groups use the Checksums group on RedHat
+          ansible.builtin.assert:
+            that:
+              - __aide_conf.content | b64decode is search('(?m)^Checksums = sha512$')
+              - __aide_conf.content | b64decode is search('(?m)^(NORMAL|CONTENT_EX)\s*=.*Checksums')
+          when: ansible_facts.os_family == 'RedHat'
+
+        # --path-check does not exist in the AIDE 0.16 shipped with EL8
+        - name: Resolve rule applied to an excluded path
+          ansible.builtin.command: "aide --config={{ aide_conf }} --path-check=f:/var/log/audit/audit.log"
+          register: __aide_excluded
+          changed_when: false
+          failed_when: false
+          when: not (ansible_facts.os_family == 'RedHat' and ansible_facts.distribution_major_version == '8')
+
+        - name: Check exclusions are effective
+          ansible.builtin.assert:
+            that:
+              - "'!/var/log/audit' in (__aide_excluded.stdout + __aide_excluded.stderr)"
+          when: __aide_excluded is not skipped

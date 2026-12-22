@@ -194,13 +194,6 @@ provisioner:
     group_vars:
       python3:
         ansible_python_interpreter: /usr/bin/python3
-    host_vars:
-      bullseye:
-        ansible_python_interpreter: "/usr/bin/python3.9"
-      bookworm:
-        ansible_python_interpreter: "/usr/bin/python3.9"
-      trixie:
-        ansible_python_interpreter: "/usr/bin/python3.9"
 
 verifier:
   name: ansible

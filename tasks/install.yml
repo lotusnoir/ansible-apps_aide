@@ -1,56 +1,76 @@
 ---
-- name: "Check for binary"
-  ansible.builtin.stat:
-    path: "{{ aide_install_dir }}/aide"
-  changed_when: false
-  register: __installed_bin
-
-- name: "Repo install tasks"
-  ansible.builtin.include_tasks: install_repo.yml
+- name: "Install AIDE package (Debian)"
+  ansible.builtin.apt:
+    name: aide-common
+    state: present
+    install_recommends: false
+  register: __pkg_result
+  retries: 12
+  delay: 10
+  until: __pkg_result is success
   when:
-    - aide_install_method == "repo"
-    - (not __installed_bin.stat.exists)
+    - ansible_facts.os_family == "Debian"
 
-- name: "Sources install tasks"
-  ansible.builtin.include_tasks: install_src.yml
+- name: "Install AIDE package (RedHat)"
+  ansible.builtin.dnf:
+    name: aide
+    state: present
+    disable_plugin:
+      - needrestart
+  register: __pkg_result
+  retries: 12
+  delay: 10
+  until: __pkg_result is success
   when:
-    - aide_install_method == "src"
-    - (not __installed_bin.stat.exists)
+    - ansible_facts.os_family == "RedHat"
 
-- name: "Install AIDE service"
-  ansible.builtin.template:
-    src: aide.service.j2
-    dest: /lib/systemd/system/aide.service
-    backup: true
-    mode: "0644"
-    owner: root
-    group: root
-
-- name: "Install AIDE timer"
-  ansible.builtin.template:
-    src: aide.timer.j2
-    dest: /lib/systemd/system/aide.timer
-    backup: true
-    mode: "0644"
-    owner: root
-    group: root
-  notify:
-    - Reload systemd
-    - Enable aide
-
-- name: "Configure AIDE checksums"
+- name: "Configure AIDE checksums (Debian)"
   ansible.builtin.lineinfile:
-    path: "{{ '/etc/aide/aide.conf' if ansible_facts.os_family == 'Debian' else '/etc/aide.conf' }}"
+    path: /etc/aide/aide.conf
     state: present
     regexp: ^Checksums =
     line: Checksums = {{ aide_checksums }}
     mode: "0640"
     create: false
     validate: aide --config-check --config=%s
+  when:
+    - ansible_facts.os_family == "Debian"
+
+# RedHat rules never use the Checksums group: declare it before the stock groups and make them reference it
+- name: "Configure AIDE checksums (RedHat)"
+  when:
+    - ansible_facts.os_family == "RedHat"
+  block:
+    - name: "Remove Checksums group declared after the groups using it"
+      ansible.builtin.replace:
+        path: /etc/aide.conf
+        regexp: '(?s)^(NORMAL\s*=.*\n)Checksums =[^\n]*\n?'
+        replace: '\g<1>'
+        mode: "0640"
+        validate: aide --config-check --config=%s
+
+    - name: "Declare Checksums group"
+      ansible.builtin.lineinfile:
+        path: /etc/aide.conf
+        state: present
+        regexp: ^Checksums =
+        line: Checksums = {{ aide_checksums }}
+        insertbefore: ^NORMAL\s*=
+        mode: "0640"
+        create: false
+        validate: aide --config-check --config=%s
+
+    - name: "Use Checksums group in stock groups"
+      ansible.builtin.replace:
+        path: /etc/aide.conf
+        regexp: '^((?:NORMAL|CONTENT|CONTENT_EX|DATAONLY)\s*=.*)\bsha(?:256|512)\b'
+        replace: '\g<1>Checksums'
+        mode: "0640"
+        validate: aide --config-check --config=%s
 
 - name: "Get AIDE include config"
   ansible.builtin.command:
-    cmd: grep -m1 -E "^@@(x_include|include) \/" "{{ '/etc/aide/aide.conf' if ansible_facts.os_family == 'Debian' else '/etc/aide.conf' }}"
+    cmd: grep -m1 -E "^@@(x_include|include) \/" "{{ _aide_config_file }}"
   register: grep_aide_include
   changed_when: false
   failed_when: false
@@ -67,7 +87,7 @@
 
 - name: Add auditd tools
   ansible.builtin.lineinfile:
-    path: "{{ '/etc/aide/aide.conf' if ansible_facts.os_family == 'Debian' else '/etc/aide.conf' }}"
+    path: "{{ _aide_config_file }}"
     state: "{{ 'absent' if aide_config_d.stat.exists else 'present' }}"
     regexp: ^[# ]*{{ item }}
     line: "{{ item }} p+i+n+u+g+s+b+acl+xattrs+sha512"
@@ -89,7 +109,7 @@
 
 - name: Add AIDE dir exclusions
   ansible.builtin.lineinfile:
-    path: "{{ '/etc/aide/aide.conf' if ansible_facts.os_family == 'Debian' else '/etc/aide.conf' }}"
+    path: "{{ _aide_config_file }}"
     line: "!{{ item }}"
     state: "{{ 'absent' if aide_config_d.stat.exists else 'present' }}"
     mode: "0640"
@@ -102,9 +122,21 @@
   when:
     - not aide_config_d.stat.exists
 
+# RedHat only includes *.conf files, Debian only includes names without any dot
+- name: Remove include files ignored by AIDE on RedHat
+  ansible.builtin.file:
+    path: "{{ aide_include_d }}/{{ item }}"
+    state: absent
+  loop:
+    - 99_aide_auditd
+    - 99_aide_exclusions
+  when:
+    - aide_config_d.stat.exists
+    - ansible_facts.os_family == "RedHat"
+
 - name: Add auditd tools in include directory
   ansible.builtin.lineinfile:
-    path: "{{ aide_include_d }}/99_aide_auditd"
+    path: "{{ aide_include_d }}/99_aide_auditd{{ '.conf' if ansible_facts.os_family == 'RedHat' else '' }}"
     state: present
     line: "{{ item }} p+i+n+u+g+s+b+acl+xattrs+sha512"
     mode: "0640"
@@ -125,7 +157,7 @@
 
 - name: Add AIDE dir exclusions
   ansible.builtin.lineinfile:
-    path: "{{ aide_include_d }}/99_aide_exclusions"
+    path: "{{ aide_include_d }}/99_aide_exclusions{{ '.conf' if ansible_facts.os_family == 'RedHat' else '' }}"
     line: "!{{ item }}"
     state: present
     mode: "0640"
@@ -138,75 +170,87 @@
   when:
     - aide_config_d.stat.exists
 
-- name: Stat Debian aide.db
-  ansible.builtin.stat:
-    path: /var/lib/aide/aide.db
-  register: ubuaidedb
+### Schedule: before the database initialization, so that these files are part of the reference
+- name: "Install AIDE service"
+  ansible.builtin.template:
+    src: aide.service.j2
+    dest: /lib/systemd/system/aide.service
+    backup: true
+    mode: "0644"
+    owner: root
+    group: root
+  register: __aide_service
+
+- name: "Install AIDE timer"
+  ansible.builtin.template:
+    src: aide.timer.j2
+    dest: /lib/systemd/system/aide.timer
+    backup: true
+    mode: "0644"
+    owner: root
+    group: root
+  register: __aide_timer
+
+- name: "Enable AIDE timer"
+  ansible.builtin.systemd_service:
+    name: aide.timer
+    enabled: true
+    state: "{{ 'restarted' if __aide_timer is changed else 'started' }}"
+    daemon_reload: "{{ __aide_service is changed or __aide_timer is changed }}"
+
+# The Debian package schedules its own daily check: systemd timer since AIDE 0.18, cron before
+- name: "Disable packaged daily check"
   when:
     - ansible_facts.os_family == "Debian"
+  block:
+    - name: "Disable packaged timer"
+      ansible.builtin.systemd_service:
+        name: dailyaidecheck.timer
+        enabled: false
+        state: stopped
+      register: __aide_packaged_timer
+      failed_when:
+        - __aide_packaged_timer is failed
+        - "'Could not find the requested service' not in __aide_packaged_timer.msg | default('')"
 
-- name: Stat RedHat aide.db
+    - name: "Disable packaged cron job"
+      ansible.builtin.lineinfile:
+        path: /etc/default/aide
+        regexp: '^#?\s*CRON_DAILY_RUN='
+        line: CRON_DAILY_RUN=no
+        create: false
+
+### Database
+- name: "Check reference database"
   ansible.builtin.stat:
-    path: /var/lib/aide/aide.db.gz
-  register: rhelaidedb
-  changed_when: false
-  failed_when: false
-  when:
-    - ansible_facts.os_family == "RedHat"
+    path: "{{ _aide_db_file }}"
+  register: __aide_db
 
-- name: Initialize RedHat AIDE
-  ansible.builtin.command:
-    cmd: aide --init -B 'database_out=file:/var/lib/aide/aide.db.gz'
-  register: init_redhat_aide
-  changed_when: init_redhat_aide.rc != 0
-  failed_when: init_redhat_aide.rc != 0
-  when:
-    - ansible_facts.os_family == "RedHat"
-    - not rhelaidedb.stat.exists
-
-- name: Stat RedHat aide.db.new.gz
-  ansible.builtin.stat:
-    path: /var/lib/aide/aide.db.new.gz
-  register: rhelaidedbnew
-  changed_when: false
-  failed_when: false
-  when:
-    - ansible_facts.os_family == "RedHat"
-
-- name: Copy RedHat AIDE database
-  ansible.builtin.command:
-    cmd: cp /var/lib/aide/aide.db.gz /var/lib/aide/aide.db.new.gz
-  register: cp_redhat_aide_db
-  changed_when: cp_redhat_aide_db.rc != 0
-  failed_when: cp_redhat_aide_db.rc != 0
-  when:
-    - ansible_facts.os_family == "RedHat"
-    - not rhelaidedbnew.stat.exists
-
-- name: Initialize Debian AIDE
+- name: "Initialize reference database (Debian)"
   ansible.builtin.command:
     cmd: aideinit --force --yes
-  register: init_debian_aide
-  changed_when: init_debian_aide.rc != 0
-  failed_when: init_debian_aide.rc != 0
+  changed_when: true
   when:
     - ansible_facts.os_family == "Debian"
-    - not ubuaidedb.stat.exists
+    - not __aide_db.stat.exists or aide_db_update | bool
 
-      # - name: "Configure aide.conf"
-      #  ansible.builtin.template:
-      #    src: "aide.conf.j2"
-      #    dest: "{{ aide_config_path }}/aide.conf"
-      #    owner: "root"
-      #    group: "root"
-      #    mode: "0644"
-      #    # validate: "{{ aide_install_dir }}/aide --config-check --config %s"
-      #
-      # - name: "Ensure database already initialized"
-      #  ansible.builtin.stat:
-      #    path: "{{ aide_db_path }}/aide.db"
-      #  register: __aide_db
-      #  changed_when: "not __aide_db.stat.exists"
-      #  notify:
-      #    - "Initialize aide database"
-      #    - "Move new aide database into place"
+- name: "Initialize reference database (RedHat)"
+  when:
+    - ansible_facts.os_family == "RedHat"
+    - not __aide_db.stat.exists or aide_db_update | bool
+  block:
+    - name: "Generate new database"
+      ansible.builtin.command:
+        cmd: aide --init -B 'database_out=file:{{ _aide_db_file_new }}'
+      register: __aide_init
+      changed_when: true
+
+    - name: "Promote new database as reference"
+      ansible.builtin.copy:
+        src: "{{ _aide_db_file_new }}"
+        dest: "{{ _aide_db_file }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0600"
+      when: __aide_init is not skipped

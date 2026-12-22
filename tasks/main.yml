@@ -4,32 +4,16 @@
   ansible.builtin.import_tasks: check.yml
   tags: always
 
-### Import vars
-- name: Gather OS specific variables
-  ansible.builtin.include_vars: "{{ params }}"
-  vars:
-    params_:
-      files:
-        - "{{ ansible_facts.distribution | lower }}-{{ ansible_facts.distribution_version | lower }}.yml"
-        - "{{ ansible_facts.distribution | lower }}-{{ ansible_facts.distribution_major_version | lower }}.yml"
-        - "{{ ansible_facts.os_family | lower }}-{{ ansible_facts.distribution_major_version | lower }}.yml"
-        - "{{ ansible_facts.distribution | lower }}.yml"
-        - "{{ ansible_facts.os_family | lower }}.yml"
-      paths:
-        - vars
-    params: "{{ lookup('first_found', params_, errors='ignore') | default([], true) }}"
-  when:
-    - params | length > 0
-  tags: always
-
 ### Install
 - name: Import install tasks
   ansible.builtin.include_tasks: install.yml
+  when: __apps_aide_supported | bool
   tags: always
 
 ### Success run flag
 - name: Manage success run flag
   when:
+    - __apps_aide_supported | bool
     - ansible_facts.os_family in ["Debian", "RedHat"]
     - success_run_flag is defined
     - success_run_flag | bool

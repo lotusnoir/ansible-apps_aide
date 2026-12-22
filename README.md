@@ -13,66 +13,70 @@
 
 ## Description
 
-AIDE (Advanced Intrusion Detection Environment) builds a cryptographic snapshot (checksums, permissions, ownership) of the filesystem and compares it against the live system to detect unauthorized changes. This role installs AIDE (from the OS package manager or from source), manages its main configuration (`aide.conf`), and initializes the reference database.
+AIDE (Advanced Intrusion Detection Environment) builds a cryptographic snapshot (checksums, permissions, ownership) of the filesystem and compares it against the live system to detect unauthorized changes. This role installs AIDE from the OS packages, tunes the packaged `aide.conf` (checksums, exclusions, auditd tools), initializes the reference database and schedules a daily check (`aide.timer`).
 
-The same role covers both installation methods — package-based (`aide_install_method: repo`, default, uses the OS package manager) and source-based (`aide_install_method: src`, compiles a specific AIDE release). Database initialization (first `aide --init` + promotion of `aide.db.new` to `aide.db`) is handled automatically on first run only.
+Only the packaged version is supported. The reference database is initialized on first run only, and rebuilt on demand with `aide_db_update`.
 
 ## Requirements
 
 none
 
+## Supported platforms
+
+| OS | Versions |
+|----|----------|
+| Ubuntu | jammy, noble, resolute |
+| Debian | bullseye, bookworm, trixie |
+| Rocky | 8, 9, 10 |
+| OracleLinux | 8, 9, 10 |
+| RedHat | 8, 9, 10 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
-
-### Install
-
-| Variable | Default | Description |
-|----------|---------|--------------|
-| `aide_install_method` | `repo` | Installation source: `repo` uses the OS package manager, `src` compiles AIDE from a release tarball. |
-| `aide_install_force` | `false` | Force re-running the install block even if the `aide` binary is already present. |
-| `aide_install_dir` | `/usr/bin` (repo) / `/usr/local/bin` (src) | Directory where the `aide` binary is expected/installed, used to build the init/check commands. |
-
-### Source install
-
-| Variable | Default | Description |
-|----------|---------|--------------|
-| `aide_install_origin` | `internet` | Where to fetch the source tarball from: `internet` (direct download) or `local` (pre-staged file, see `aide_local_files`). |
-| `aide_dl_executor` | `host` | Where the download/compilation happens: on the managed `host` or on `localhost` (e.g. for air-gapped targets, with the result pushed afterwards). |
-| `aide_version` | `0.19.1` | AIDE release version to compile when `aide_install_method: src`. |
-| `aide_pkg_name` | `aide-{{ aide_version }}.tar.gz` | Tarball filename, derived from `aide_version`. |
-| `aide_dl_url` | GitHub release URL for the given `aide_version` | Download URL used when `aide_install_origin: internet`. |
-| `aide_temp_dir` | `/tmp` | Working directory used to download and extract/compile the source tarball. |
-| `aide_local_files` | `~/Downloads/shared-files/{{ role_path | basename }}/{{ aide_pkg_name }}` | Path to the pre-staged tarball when `aide_install_origin: local`, resolved relative to the control node. |
 
 ### Configuration
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `aide_config_path` | `/etc/aide` | Directory containing `aide.conf`, rendered from the `aide.conf.j2` template. |
-| `aide_db_path` | `/var/lib/aide` | Directory holding the reference database (`aide.db`) and the newly generated one (`aide.db.new`) before promotion. |
-| `aide_log_path` | `/var/log/aide` | Directory for AIDE's own log output. |
-| `aide_gzip_dbout` | `"yes"` | Compress the generated database (`gzip_dbout` directive). |
-| `aide_log_level` | `"warning"` | Verbosity of AIDE runs and reports (`log_level` directive). |
+| `aide_checksums` | `sha512` | Checksum algorithm(s), AIDE group syntax (e.g. `sha256+sha512`). Sets the `Checksums` group; on RedHat the stock groups (NORMAL, CONTENT, CONTENT_EX, DATAONLY) are changed to reference it. |
+| `aide_dir_exclusions` | `["/var/lib/docker", "/var/lib/lxcfs", "/var/lib/private/systemd", "/var/log/audit", "/var/log/journal"]` | Paths excluded from monitoring (one `!path` rule each). |
 
-None — all OS-specific behavior (package name, binary path) is resolved through `aide_install_dir` and the first-found OS vars files in `vars/` (`<distribution>-<version>.yml`, `<distribution>-<major_version>.yml`, `<os_family>-<major_version>.yml`, `<distribution>.yml`, `<os_family>.yml`), loaded only if a matching file exists.
+### Schedule
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `aide_timer_on_calendar` | `*-*-* 00:00:00` | systemd `OnCalendar` expression of the daily check. |
+| `aide_timer_randomized_delay` | `2h` | Maximum random delay added to each run (`RandomizedDelaySec`), so that all hosts do not read their disks at the same time. |
+
+### Database
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `aide_db_update` | `false` | Rebuild the reference database. **Every file currently on the host is then trusted**: review the last report first, and enable it for a single run (`-e aide_db_update=true`). |
+
+Internal variables (`vars/main.yml`): `_aide_config_file`, `_aide_db_file` and `_aide_db_file_new`, resolved per OS family.
 
 ### Notes
 
-> The reference database is only initialized automatically on the very first run (when `{{ aide_db_path }}/aide.db` does not yet exist). Subsequent filesystem changes must be reviewed and the database updated manually (`aide --update` then promote `aide.db.new` to `aide.db`) — this role does not run AIDE checks on a schedule by itself.
+> Changing `aide_checksums` or `aide_dir_exclusions` on an existing host does not rebuild the database: the next check reports differences until it is run once with `aide_db_update`.
 >
-> `aide_install_method: src` requires build tooling (compiler, `make`, AIDE's dependencies) to be present on the target; this role does not install the build toolchain.
+> On Debian family, the check scheduled by the package is disabled (`dailyaidecheck.timer`, or `CRON_DAILY_RUN` in /etc/default/aide), including the mail report it sent to root. Results are in the journal: `journalctl -u aide.service`.
 >
-> Changing `aide_install_origin: local` requires the tarball to already be staged at `aide_local_files` on the control node before running the role.
+> `aide --check` returns a non-zero code when a difference is found: `aide.service` is then in failed state.
 >
 
 ## Generated files layout
 
 ```
-/etc/aide/aide.conf
-/var/lib/aide/aide.db
-/var/lib/aide/aide.db.new
-/var/log/aide/
+/etc/aide/aide.conf                    (Debian family, packaged file edited in place)
+/etc/aide/aide.conf.d/99_aide_*        (Debian family)
+/etc/default/aide                      (Debian family, CRON_DAILY_RUN)
+/etc/aide.conf                         (RedHat family, packaged file edited in place)
+/etc/aide.d/99_aide_*.conf             (RedHat family >= 9)
+/var/lib/aide/aide.db                  (Debian family) or aide.db.gz (RedHat family)
+/lib/systemd/system/aide.service
+/lib/systemd/system/aide.timer
 
 ```
 
@@ -81,13 +85,6 @@ None — all OS-specific behavior (package name, binary path) is resolved throug
 | Tag | Scope |
 |-----|-------|
 | `always` | Entire role (distribution support check, OS vars loading, install, configuration, database initialization) — no granular tags exposed yet. |
-
-## Handlers
-
-| Handler | Description |
-|---------|--------------|
-| `Initialize aide database` | Runs `aide --init` to generate the first reference database, triggered only when `{{ aide_db_path }}/aide.db` does not exist yet. |
-| `Move new aide database into place` | Promotes the freshly generated `aide.db.new` to `aide.db`, run right after `Initialize aide database`. |
 
 ## Examples
 
@@ -103,7 +100,7 @@ Default package-based installation using the OS repository.
     - role: ansible-apps_aide # or lotusnoir.base.apps_aide
 ```
 
-Compile AIDE from a tarball pre-staged on the control node, without internet access on the target.
+Exclude an additional directory and use two checksum algorithms.
 
 ```yaml
 ---
@@ -113,10 +110,27 @@ Compile AIDE from a tarball pre-staged on the control node, without internet acc
   gather_facts: true
   roles:
     - role: ansible-apps_aide # or lotusnoir.base.apps_aide
-vars:
-    aide_install_method: src
-    aide_install_origin: local
-    aide_version: "0.19.1"
+  vars:
+    aide_checksums: "sha256+sha512"
+    aide_dir_exclusions:
+      - /var/lib/docker
+      - /var/log/audit
+      - /var/log/journal
+      - /srv/data
+```
+
+Rebuild the reference database once, after reviewing the last report.
+
+```yaml
+---
+- hosts: apps_aide
+  become: true
+  become_method: sudo
+  gather_facts: true
+  roles:
+    - role: ansible-apps_aide # or lotusnoir.base.apps_aide
+  vars:
+    aide_db_update: true
 ```
 
 ## License

@@ -4,8 +4,10 @@
 Description=Aide Run
 
 [Timer]
-OnCalendar=*-*-* 00:00:00
+OnCalendar={{ aide_timer_on_calendar }}
+RandomizedDelaySec={{ aide_timer_randomized_delay }}
+Persistent=true
 Unit=aide.service
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=timers.target

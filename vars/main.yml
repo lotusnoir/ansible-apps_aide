@@ -1,0 +1,4 @@
+---
+_aide_config_file: "{{ '/etc/aide/aide.conf' if ansible_facts.os_family == 'Debian' else '/etc/aide.conf' }}"
+_aide_db_file: "/var/lib/aide/{{ 'aide.db' if ansible_facts.os_family == 'Debian' else 'aide.db.gz' }}"
+_aide_db_file_new: "/var/lib/aide/aide.db.new.gz"  # RedHat only, aideinit handles it on Debian

@@ -4,12 +4,11 @@
 Description=Aide Check
 
 [Service]
-Type=simple
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
 {% if ansible_facts.os_family == 'Debian' %}
 ExecStart=/usr/bin/aide --check --config /etc/aide/aide.conf
 {% else %}
 ExecStart=/usr/sbin/aide --check
 {% endif %}
-
-[Install]
-WantedBy=multi-user.target
