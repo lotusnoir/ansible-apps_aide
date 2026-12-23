@@ -42,22 +42,22 @@ cache:
 ######################################################
 molecule_debian12:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=debian12 molecule test
 molecule_debian11:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=debian11 molecule test
 molecule_debian13:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=debian13 molecule test
 molecule_oraclelinux10:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   tags:
     - avx2
   script:
@@ -69,12 +69,12 @@ molecule_oraclelinux8:
     - MOLECULE_DISTRIB=oraclelinux8 molecule test
 molecule_oraclelinux9:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=oraclelinux9 molecule test
 molecule_rocky10:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   tags:
     - avx2
   script:
@@ -86,22 +86,22 @@ molecule_rocky8:
     - MOLECULE_DISTRIB=rocky8 molecule test
 molecule_rocky9:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=rocky9 molecule test
 molecule_ubuntu22:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=ubuntu22 molecule test
 molecule_ubuntu24:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=ubuntu24 molecule test
 molecule_ubuntu26:
   <<: *molecule_job_template
-  image: lotusnoir/molecule_play:2.18.11
+  image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=ubuntu26 molecule test
 

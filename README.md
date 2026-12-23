@@ -68,7 +68,7 @@ Internal variables (`vars/main.yml`): `_aide_config_file`, `_aide_db_file` and `
 
 ## Generated files layout
 
-```
+```text
 /etc/aide/aide.conf                    (Debian family, packaged file edited in place)
 /etc/aide/aide.conf.d/99_aide_*        (Debian family)
 /etc/default/aide                      (Debian family, CRON_DAILY_RUN)
