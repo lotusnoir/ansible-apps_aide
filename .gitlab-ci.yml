@@ -9,19 +9,16 @@ variables:
   GITHUB_USER: lotusnoir
   ANSIBLE_REMOTE_TMP: /tmp
   PY_COLORS: 1
-  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
-
-cache:
-  key: "${CI_PROJECT_NAME}-deps"
-  paths:
-    - .cache/pip
-    - .ansible/
 
 ######################################################
 # DEFINE CHANGES RULES
 ######################################################
 .molecule_job_template: &molecule_job_template
   stage: molecule
+  # A new push cancels the tests of the previous one
+  interruptible: true
+  variables:
+    GIT_DEPTH: 1
   rules:
     # Exécuter uniquement si un fichier pertinent change
     - changes:
@@ -33,8 +30,7 @@ cache:
         - "tasks/**"
         - "templates/**"
         - "vars/**"
-        - "molecule/*/**"   # Inclut tous les fichiers dans chaque scenario
-        - "molecule/*"      # Inclut le scenario lui-même (utile pour playbook.yml)
+        - "molecule/default/**"   # Seul scenario lancé par la CI
     - when: never           # Sinon, ne pas exécuter
 
 ######################################################
@@ -72,6 +68,23 @@ molecule_oraclelinux9:
   image: lotusnoir/molecule_play:2.22.1
   script:
     - MOLECULE_DISTRIB=oraclelinux9 molecule test
+molecule_redhat10:
+  <<: *molecule_job_template
+  image: lotusnoir/molecule_play:2.22.1
+  tags:
+    - avx2
+  script:
+    - MOLECULE_DISTRIB=redhat10 molecule test
+molecule_redhat8:
+  <<: *molecule_job_template
+  image: lotusnoir/molecule_play:2.15.13
+  script:
+    - MOLECULE_DISTRIB=redhat8 molecule test
+molecule_redhat9:
+  <<: *molecule_job_template
+  image: lotusnoir/molecule_play:2.22.1
+  script:
+    - MOLECULE_DISTRIB=redhat9 molecule test
 molecule_rocky10:
   <<: *molecule_job_template
   image: lotusnoir/molecule_play:2.22.1
@@ -111,31 +124,6 @@ molecule_ubuntu26:
 changelog:
   stage: changes
   image: lotusnoir/gitlab_pipeline_bot:latest
-  needs:
-    - job: molecule_debian12
-      optional: true
-    - job: molecule_debian11
-      optional: true
-    - job: molecule_debian13
-      optional: true
-    - job: molecule_oraclelinux10
-      optional: true
-    - job: molecule_oraclelinux8
-      optional: true
-    - job: molecule_oraclelinux9
-      optional: true
-    - job: molecule_rocky10
-      optional: true
-    - job: molecule_rocky8
-      optional: true
-    - job: molecule_rocky9
-      optional: true
-    - job: molecule_ubuntu22
-      optional: true
-    - job: molecule_ubuntu24
-      optional: true
-    - job: molecule_ubuntu26
-      optional: true
   artifacts:
     paths:
       - CHANGELOG.md

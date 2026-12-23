@@ -1,4 +1,7 @@
 ---
+# Nothing to install before the test
+prerun: false
+
 dependency:
   name: galaxy
   options:
@@ -11,16 +14,11 @@ driver:
 scenario:
   name: redhat10
   test_sequence:
-    - cleanup
     - destroy
-    - syntax
     - create
-    - prepare
     - converge
     - idempotence
-    - side_effect
     - verify
-    - cleanup
     - destroy
 
 platforms:
@@ -47,13 +45,13 @@ provisioner:
       callbacks_enabled: timer, profile_tasks, profile_roles
       verbosity: 3
       forks: 20
+      pipelining: true
       host_key_checking: false
     ssh_connection:
       pipelining: true
       ssh_args: -o ControlMaster=auto -o ControlPersist=600s
   log: true
   playbooks:
-    prepare: prepare.yml
     converge: playbook.yml
 
 verifier:
