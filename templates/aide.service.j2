@@ -8,6 +8,12 @@ Type=oneshot
 Nice=19
 IOSchedulingClass=idle
 {% if ansible_facts.os_family == 'Debian' %}
+{% if __aide_unprivileged.rc == 0 %}
+# Same account and capabilities as aideinit, which builds the reference database
+User=_aide
+Group=_aide
+AmbientCapabilities=CAP_DAC_READ_SEARCH CAP_AUDIT_WRITE
+{% endif %}
 ExecStart=/usr/bin/aide --check --config /etc/aide/aide.conf
 {% else %}
 ExecStart=/usr/sbin/aide --check

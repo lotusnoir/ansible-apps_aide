@@ -63,6 +63,10 @@ Internal variables (`vars/main.yml`): `_aide_config_file`, `_aide_db_file` and `
 >
 > On Debian family, the check scheduled by the package is disabled (`dailyaidecheck.timer`, or `CRON_DAILY_RUN` in /etc/default/aide), including the mail report it sent to root. Results are in the journal: `journalctl -u aide.service`.
 >
+> On Debian family, `aide.service` runs as `_aide` when `aideinit` builds the database with this account (AIDE >= 0.18 and `capsh` installed), as root otherwise: some packaged rules depend on the account.
+>
+> On RedHat family, `num_workers` is set to 1 when present in /etc/aide.conf: with several workers, AIDE 0.19 randomly reports existing files as removed. The check takes about twice as long.
+>
 > `aide --check` returns a non-zero code when a difference is found: `aide.service` is then in failed state.
 >
 

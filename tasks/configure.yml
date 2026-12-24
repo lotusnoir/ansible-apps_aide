@@ -43,6 +43,17 @@
         mode: "0640"
         validate: aide --config-check --config=%s
 
+# With several workers, AIDE 0.19 randomly reports existing files as removed. The option does not exist before 0.18
+- name: "Use a single AIDE worker (RedHat)"
+  ansible.builtin.replace:
+    path: /etc/aide.conf
+    regexp: '^num_workers\s*=.*$'
+    replace: num_workers=1
+    mode: "0640"
+    validate: aide --config-check --config=%s
+  when:
+    - ansible_facts.os_family == "RedHat"
+
 - name: "Get AIDE include config"
   ansible.builtin.command:
     cmd: grep -m1 -E "^@@(x_include|include) \/" "{{ _aide_config_file }}"
@@ -146,6 +157,18 @@
     - aide_config_d.stat.exists
 
 ### Schedule: before the database initialization, so that these files are part of the reference
+# aideinit builds the database as _aide when this account and capsh exist (AIDE >= 0.18), as root otherwise.
+# Some packaged rules depend on the account: the check must use the same one
+- name: "Get the account used by aideinit (Debian)"
+  ansible.builtin.shell:
+    cmd: getent passwd _aide && command -v capsh
+  register: __aide_unprivileged
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - ansible_facts.os_family == "Debian"
+
 - name: "Install AIDE service"
   ansible.builtin.template:
     src: aide.service.j2
